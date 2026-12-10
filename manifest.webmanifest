@@ -1,0 +1,16 @@
+{
+  "name": "E資格 Pythonコードドリル",
+  "short_name": "E資格Py",
+  "description": "Python文法をE資格頻出のNumPyコードで学ぶ穴埋め・読解ドリル",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4f6f9",
+  "theme_color": "#1f3a5f",
+  "lang": "ja",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}
