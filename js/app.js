@@ -438,12 +438,75 @@
     if (rv) rv.onclick = function () { startDrill('review'); };
   }
 
+  // ---------- 画面: 練習の経緯・復習すべき解説 ----------
+  var NOTES = window.NOTES || { history: [], todo: [], refs: [], review: [] };
+  function docLink(label, url) {
+    return '<a href="' + esc(url) + '" target="_blank" rel="noopener">' + esc(label) + ' ↗</a>';
+  }
+
+  function renderHistory() {
+    var h = '<div class="wrap"><h1>練習の経緯</h1>' +
+      '<p class="muted">解いた問題の結果と、つまずいたところの記録です。元のドキュメントは、本人のclaude.aiアカウントでログインしていると開けます。</p>';
+    NOTES.history.forEach(function (e) {
+      h += '<div class="card log"><div class="log-head"><span class="log-date">' + esc(e.date) + '</span><span class="log-title">' + esc(e.title) + '</span>' +
+        (e.score ? '<span class="log-score">' + e.score[0] + '/' + e.score[1] + '</span>' : '') + '</div>';
+      if (e.score) h += '<div class="bar"><span style="width:' + pct(e.score[0], e.score[1]) + '%"></span></div>';
+      if (e.weak) h += '<div class="muted small">つまずいたところ</div><ul class="weak">' + e.weak.map(function (w) { return '<li>' + esc(w) + '</li>'; }).join('') + '</ul>';
+      if (e.note) h += '<p class="small">' + esc(e.note) + '</p>';
+      if (e.url) h += '<div class="links">' + docLink('問題と解説', e.url) + (e.more || []).map(function (m) { return docLink(m[0], m[1]); }).join('') + '</div>';
+      h += '</div>';
+    });
+    [['まだ解いていない問題', NOTES.todo], ['計画・問題集', NOTES.refs]].forEach(function (g) {
+      h += '<h2 class="group">' + g[0] + '</h2><div class="card links">' +
+        g[1].map(function (t) { return '<div>' + docLink(t.title, t.url) + '</div>'; }).join('') + '</div>';
+    });
+    app.innerHTML = h + '<a class="btn primary block" href="#/review">復習すべき解説を読む →</a></div>';
+  }
+
+  function noteHtml(it) {
+    var h = '<details class="card note" id="note-' + it.id + '"><summary>' + esc(it.title) + '</summary><div class="inner body">' +
+      '<h3>ことばの意味</h3><dl>' + it.terms.map(function (t) { return '<dt>' + esc(t[0]) + '</dt><dd>' + esc(t[1]) + '</dd>'; }).join('') + '</dl>' +
+      '<h3>何を聞かれているか</h3><p>' + esc(it.ask) + '</p><h3>考え方</h3>' + it.body;
+    if (it.code) h += '<h3>Pythonで確かめる</h3>' + codeBlock(it.code) + '<div class="muted small">実行結果</div>' + codeBlock(it.out);
+    if (it.miss) h += '<div class="miss"><b>前回のつまずき：</b>' + esc(it.miss) + '</div>';
+    h += '<div class="tip"><b>覚え方：</b>' + esc(it.tip) + '</div><div class="links">';
+    if (it.ch) h += '<a href="#/c/' + it.ch + '">ドリルで練習する →</a>';
+    h += it.src.map(function (s, i) { return docLink('元の解説' + (it.src.length > 1 ? i + 1 : ''), 'https://claude.ai/artifact/' + s); }).join('');
+    return h + '</div></div></details>';
+  }
+
+  // #/review/<id> で、その項目を開いた状態で表示する
+  function renderReview(openId) {
+    var h = '<div class="wrap"><h1>復習すべき解説</h1><p class="muted">まちがえた問題をもとに、ことばの意味から説明しています。項目を押すと開きます。</p><div class="jump">' +
+      NOTES.review.map(function (g, i) { return '<button class="btn" data-jump="' + i + '">' + esc(g.group) + '（' + g.items.length + '）</button>'; }).join('') + '</div>';
+    NOTES.review.forEach(function (g, i) {
+      h += '<h2 class="group" id="group-' + i + '" style="scroll-margin-top:110px">' + esc(g.group) + '</h2>' + g.items.map(noteHtml).join('');
+    });
+    app.innerHTML = h + '</div>';
+    app.querySelectorAll('[data-jump]').forEach(function (b) {
+      b.onclick = function () { document.getElementById('group-' + b.dataset.jump).scrollIntoView({ behavior: 'smooth' }); };
+    });
+    var target = openId && document.getElementById('note-' + openId);
+    if (target) target.open = true;
+    return target;
+  }
+
   // ---------- ルーター ----------
   function route() {
     var hash = location.hash || '#/';
     var parts = hash.replace(/^#\/?/, '').split('/').filter(Boolean);
-    var ch;
-    if (parts[0] === 'c' && parts[1]) {
+    var ch, target = null;
+    var tab = parts[0] === 'history' || parts[0] === 'review' ? parts[0] : 'drill';
+    document.querySelectorAll('[data-tab]').forEach(function (a) {
+      var on = a.dataset.tab === tab;
+      a.classList.toggle('on', on);
+      if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+    });
+    if (parts[0] === 'history') {
+      renderHistory();
+    } else if (parts[0] === 'review') {
+      target = renderReview(parts[1]);
+    } else if (parts[0] === 'c' && parts[1]) {
       ch = COURSE.filter(function (c) { return c.id === parts[1]; })[0];
       if (!ch) return renderHome();
       if (parts[2] === 'done') renderChapterDone(ch);
@@ -457,6 +520,7 @@
     }
     window.scrollTo(0, 0);
     app.focus({ preventScroll: true });
+    if (target) target.scrollIntoView();
   }
 
   applyFont();

@@ -50,7 +50,7 @@ main { outline: none; }
   position: sticky; top: 0; z-index: 10;
   background: var(--brand);
   color: #fff;
-  padding: 10px 14px;
+  padding: 10px 14px 0;
   padding-top: calc(10px + env(safe-area-inset-top));
 }
 .brand { display: flex; align-items: center; gap: 10px; color: #fff; text-decoration: none; font-weight: 700; }
@@ -224,3 +224,36 @@ body.wrap-code pre.code { white-space: pre-wrap; word-break: break-all; }
 .warn-box { background: var(--ng-soft); color: var(--ng); border-radius: 10px; padding: 10px 12px; font-size: 14px; margin-bottom: 12px; }
 .center { text-align: center; }
 .big-score { font-size: 40px; font-weight: 800; margin: 6px 0; }
+
+/* タブ */
+.tabs { display: flex; margin: 8px -14px 0; }
+.tabs a {
+  flex: 1; text-align: center; padding: 9px 4px; font-size: 14px; font-weight: 600;
+  color: #c9d6e6; text-decoration: none; border-bottom: 3px solid transparent; white-space: nowrap;
+}
+.tabs a.on { color: #fff; border-bottom-color: #ffd43b; }
+
+/* 練習の経緯・復習すべき解説 */
+.log-head { display: flex; align-items: baseline; gap: 10px; }
+.log-date { flex: none; font-weight: 700; color: var(--accent); }
+.log-title { flex: 1; font-weight: 700; line-height: 1.5; }
+.log-score { flex: none; font-weight: 700; }
+.log .bar { margin: 8px 0; }
+.weak { margin: 6px 0 8px; padding-left: 1.3em; font-size: 14px; }
+.links a { display: inline-block; padding: 6px 14px 6px 0; font-size: 14px; }
+.group { font-size: 16px; margin: 20px 2px 8px; }
+.jump { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.jump button { min-height: 40px; padding: 6px 14px; }
+details.note { padding: 0; scroll-margin-top: 110px; }
+details.note > summary { padding: 14px 16px; font-weight: 700; cursor: pointer; }
+details.note > .inner { padding: 0 16px 16px; }
+.note h3 { font-size: 14px; color: var(--accent); margin: 16px 0 4px; }
+.note dl { margin: 0; font-size: 15px; }
+.note dt { font-weight: 700; margin-top: 6px; }
+.note dd { margin: 0 0 0 1em; }
+.note table { width: 100%; border-collapse: collapse; font-size: 14px; margin: 0 0 10px; line-height: 1.5; }
+.note th, .note td { border: 1px solid var(--line); padding: 6px 8px; text-align: left; vertical-align: top; }
+.note th { background: var(--bg); }
+.miss { background: var(--ng-soft); border-radius: 8px; padding: 8px 12px; margin: 12px 0 8px; font-size: 15px; }
+.tip { background: var(--ok-soft); border-radius: 8px; padding: 8px 12px; margin: 8px 0; font-size: 15px; }
+.result-slot { scroll-margin-top: 110px; }

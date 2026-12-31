@@ -1,8 +1,8 @@
 // オフライン対応のサービスワーカー
 // 表示はキャッシュから即座に行い、裏で最新版を取得してキャッシュを更新する（次回起動時に反映）
-const CACHE = 'eshikaku-py-drill-v1';
+const CACHE = 'eshikaku-py-drill-v2';
 const ASSETS = [
-  './', 'index.html', 'css/style.css', 'js/app.js',
+  './', 'index.html', 'css/style.css', 'js/app.js', 'js/notes.js',
   'js/data/ch1.js', 'js/data/ch2.js', 'js/data/ch3.js', 'js/data/ch4.js', 'js/data/ch5.js',
   'js/data/ch6.js', 'js/data/ch7.js', 'js/data/ch8.js', 'js/data/ch9.js',
   'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png'

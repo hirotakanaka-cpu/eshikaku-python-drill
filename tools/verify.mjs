@@ -75,5 +75,17 @@ for (const ch of course) {
     }
   }
 }
-console.log(`\n${course.length}章 / レッスン${nL} / 問題${nQ} — エラー${errors} 警告${warnings}`);
+// 「復習すべき解説」のコードも実行して、画面に載せる実行結果と一致するか確認する
+let nR = 0;
+vm.runInContext(readFileSync(join(root, 'js', 'notes.js'), 'utf8'), ctx, { filename: 'notes.js' });
+for (const g of ctx.window.NOTES.review) for (const it of g.items) {
+  nR++;
+  if (ids.has('note-' + it.id)) err(it.id, 'id が重複');
+  ids.add('note-' + it.id);
+  if (!it.code) continue;
+  const r = run(it.code);
+  if (!r.ok || r.out !== it.out) err(it.id, `出力が一致しない\n   期待: ${JSON.stringify(it.out)}\n   実際: ${JSON.stringify(r.out)}`);
+}
+console.log(`\n復習すべき解説${nR}件`);
+console.log(`${course.length}章 / レッスン${nL} / 問題${nQ} — エラー${errors} 警告${warnings}`);
 process.exit(errors ? 1 : 0);
