@@ -76,6 +76,62 @@
     setTimeout(function () { t.remove(); }, 1800);
   }
 
+  // 画面上の textarea の中身をコピーする（リンクで別画面を開く直前でも間に合うよう、同期の方法を先に試す）
+  function copyFrom(ta) {
+    ta.focus(); ta.select();
+    var ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) { /* 下の方法へ */ }
+    if (ok) { toast('コピーしました'); return; }
+    var fail = function () { toast('文章を長押ししてコピーしてください'); };
+    if (navigator.clipboard) navigator.clipboard.writeText(ta.value).then(function () { toast('コピーしました'); }, fail); else fail();
+  }
+
+  // ---------- もっと詳しく知りたい（質問文を作って Claude を開く） ----------
+  // 公開ページに API キーは置けないので、ここから直接は送らない。送信は本人が Claude の画面で行う
+  var ASKS = ['もっとやさしい言葉で説明して', '計算を1つずつ、省略せずに見せて', '身近な例で説明して', '似た問題を1問出して'];
+  function plain(html) {
+    var d = document.createElement('div');
+    d.innerHTML = html;
+    return d.textContent;
+  }
+  // 段落・箇条書き・表の区切りを改行と空白に直してから、文字だけにする
+  function plainBlocks(html) {
+    return plain(html.replace(/<br\s*\/?>|<\/(p|li|tr|h3|pre)>/g, '\n').replace(/<\/t[hd]>/g, '　')).trim();
+  }
+  function askHtml() {
+    return '<details class="ask"><summary>もっと詳しく知りたい</summary><p class="small">知りたいことを選ぶか、下に書いてください（両方でもかまいません）。</p><div class="jump">' +
+      ASKS.map(function (a, i) { return '<button class="btn" data-ask="' + i + '" aria-pressed="false">' + a + '</button>'; }).join('') + '</div>' +
+      '<textarea class="ask-free" rows="2" placeholder="例：なぜ x の値を使わないの？" aria-label="自由に書く質問"></textarea>' +
+      '<a class="btn primary block" data-act="ask" target="_blank" rel="noopener">質問をコピーしてClaudeを開く ↗</a>' +
+      '<p class="small">Claudeの入力欄が空なら、貼り付けて送信してください。</p>' +
+      '<details><summary class="small">送る文章を見る</summary><textarea class="copy-text" readonly aria-label="送る文章"></textarea></details></details>';
+  }
+  // q: { from, text, code, choices（表示順）, pick, answer（表示順での番号）, explain }
+  function bindAsk(root, q) {
+    var box = root.querySelector('.ask'), free = box.querySelector('.ask-free'), ta = box.querySelector('.copy-text'), link = box.querySelector('[data-act="ask"]');
+    function update() {
+      var wants = [];
+      box.querySelectorAll('[data-ask].on').forEach(function (b) { wants.push(ASKS[+b.dataset.ask]); });
+      if (free.value.trim()) wants.push(free.value.trim());
+      if (!wants.length) wants.push('この問題をもっと詳しく説明して');
+      ta.value = 'E資格の勉強中です。次の問題について教えてください。\n\n【知りたいこと】\n' + wants.map(function (w) { return '・' + w; }).join('\n') +
+        '\n\n【問題】' + q.from + '\n' + q.text + (q.code ? '\n\n' + q.code.split(BLANK).join('［空欄］') : '') + '\n\n' +
+        q.choices.map(function (c, i) { return 'ABCD'.charAt(i) + '. ' + c; }).join('\n') +
+        '\n\n私の答え：' + 'ABCD'.charAt(q.pick) + '　正解：' + 'ABCD'.charAt(q.answer) +
+        '\n\n【アプリの解説】\n' + q.explain + '\n\n専門用語の意味と、問題が何を聞いているかから、かみくだいて説明してください。';
+      link.href = 'https://claude.ai/new?q=' + encodeURIComponent(ta.value);
+    }
+    box.querySelectorAll('[data-ask]').forEach(function (b) {
+      b.onclick = function () { b.setAttribute('aria-pressed', b.classList.toggle('on')); update(); };
+    });
+    free.oninput = update;
+    link.onclick = function () {
+      ta.parentNode.open = true; // 閉じたままだと選択・コピーできない
+      copyFrom(ta);
+    };
+    update();
+  }
+
   // ---------- Python の簡易シンタックスハイライト ----------
   var KW = 'def|class|return|for|in|if|else|elif|import|from|as|None|True|False|and|or|not|lambda|while|pass|is|with|yield|break|continue|del|global|try|except|raise';
   var BUILTIN = 'print|range|len|enumerate|zip|list|dict|tuple|int|float|str|min|max|sum|round|abs|isinstance|sorted|reversed';
@@ -335,9 +391,15 @@
         if (it.type === 'blank') {
           r += '<h3>完成したコード</h3>' + codeBlock(it.code, it.choices[it.answer]);
         }
-        r += '<h3>解説</h3><div class="body">' + it.explain + '</div></div>';
+        r += '<h3>解説</h3><div class="body">' + it.explain + '</div></div>' + askHtml();
         var slot = app.querySelector('.result-slot');
         slot.innerHTML = r;
+        // 選択肢はシャッフルされているので、画面の並び順で質問文を作る
+        var shown = [].map.call(box.querySelectorAll('.choice'), function (b) { return +b.dataset.ci; });
+        bindAsk(slot, {
+          from: '第' + (byId[it.id].ci + 1) + '章 ' + byId[it.id].ch.title, text: plain(it.prompt), code: it.code,
+          choices: shown.map(function (i) { return it.choices[i]; }), pick: shown.indexOf(ci), answer: shown.indexOf(it.answer), explain: plainBlocks(it.explain)
+        });
         onAnswered(correct);
         setTimeout(function () { slot.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 50);
       };
@@ -507,7 +569,13 @@
     it.wrong.forEach(function (w, i) { if (w && i !== pick) h += '<li>' + L.charAt(i) + '：' + esc(w) + '</li>'; });
     return h + '</ul><div class="small"><b>覚え方：</b>' + esc(it.tip) + '</div><div class="links">' +
       (it.review ? '<a href="#/review/' + it.review + '">復習すべき解説を読む →</a>' : '') + '</div></div>' +
-      '<button class="btn block" data-act="again" style="margin-top:10px">もう一度解く</button>';
+      askHtml() + '<button class="btn block" data-act="again" style="margin-top:10px">もう一度解く</button>';
+  }
+
+  // 「Q2 の宅配便で…」のように前の問題を受ける問題では、その問題文も付ける
+  function withRefs(set, it) {
+    var m = it.q.match(/^Q(\d+)/), ref = m && set.items[+m[1] - 1];
+    return ref ? '（Q' + m[1] + '：' + ref.q + '）\n' + it.q : it.q;
   }
 
   function renderDailyItem(set, idx) {
@@ -531,6 +599,10 @@
       slot.innerHTML = pick == null ? '' : dailyResult(it, pick);
       next.textContent = pick == null ? 'スキップ →' : last ? '結果を見る →' : '次へ →';
       var again = slot.querySelector('[data-act="again"]');
+      if (pick != null) bindAsk(slot, {
+        from: set.title + ' Q' + (idx + 1) + '（' + it.topic + '）', text: withRefs(set, it), code: it.code,
+        choices: it.choices, pick: pick, answer: it.answer, explain: plainBlocks(it.explain)
+      });
       if (again) again.onclick = function () { show(null); window.scrollTo(0, 0); };
     }
     box.querySelectorAll('.choice').forEach(function (b, i) {
@@ -571,9 +643,7 @@
       '<button class="btn primary block" data-act="copy">結果をコピー</button><textarea class="copy-text" readonly>' + esc(text) + '</textarea></div></div>';
     app.innerHTML = h;
     app.querySelector('[data-act="copy"]').onclick = function () {
-      var ta = app.querySelector('.copy-text');
-      var manual = function () { ta.select(); toast(document.execCommand('copy') ? 'コピーしました' : '文章を長押ししてコピーしてください'); };
-      if (navigator.clipboard) navigator.clipboard.writeText(text).then(function () { toast('コピーしました'); }, manual); else manual();
+      copyFrom(app.querySelector('.copy-text'));
     };
   }
 

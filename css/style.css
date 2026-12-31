@@ -269,3 +269,11 @@ details.note > .inner { padding: 0 16px 16px; }
 .result dt { font-weight: 700; margin-top: 6px; }
 .result dd { margin: 0 0 0 1em; }
 .copy-text { width: 100%; box-sizing: border-box; height: 130px; font-size: 14px; margin-top: 10px; background: var(--bg); color: inherit; border: 1px solid var(--line); border-radius: 8px; padding: 8px; }
+
+/* もっと詳しく知りたい */
+.ask { margin-top: 10px; border: 1px solid var(--line); border-radius: 10px; padding: 0 14px; }
+.ask > summary { padding: 12px 0; font-weight: 700; cursor: pointer; }
+.ask[open] { padding-bottom: 14px; }
+.ask .jump .btn { font-size: 14px; }
+.ask .btn.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); color: var(--accent); }
+.ask-free { width: 100%; box-sizing: border-box; margin: 10px 0; padding: 8px; font: inherit; font-size: 16px; background: var(--bg); color: inherit; border: 1px solid var(--line); border-radius: 8px; }
