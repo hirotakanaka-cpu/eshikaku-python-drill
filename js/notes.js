@@ -29,7 +29,7 @@ window.NOTES = {
   ],
   todo: [
     { title: '逆伝播の練習問題 P1〜P5（掛け忘れ対策）', url: 'https://claude.ai/artifact/DB43W6XsvNviDpX6r2HGex' },
-    { title: '1月1日の復習問題（16問・約60分）', url: 'https://claude.ai/artifact/EB1gpoTuGtpaoMJmC24RkK' }
+    { title: '1月1日の復習問題（16問・約60分）', app: '#/daily/2027-01-01', url: 'https://claude.ai/artifact/EB1gpoTuGtpaoMJmC24RkK' }
   ],
   refs: [
     { title: '勉強計画', url: 'https://claude.ai/artifact/TngNEvPgQBWE4TPKkvb2cS' },

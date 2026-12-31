@@ -86,6 +86,37 @@ for (const g of ctx.window.NOTES.review) for (const it of g.items) {
   const r = run(it.code);
   if (!r.ok || r.out !== it.out) err(it.id, `出力が一致しない\n   期待: ${JSON.stringify(it.out)}\n   実際: ${JSON.stringify(r.out)}`);
 }
-console.log(`\n復習すべき解説${nR}件`);
+// 日ごとの問題：形式・計算結果・読み込み設定（index.html と sw.js）の確認
+let nD = 0;
+const dailyDir = join(root, 'js', 'daily');
+const dailyFiles = readdirSync(dailyDir).filter((f) => /^\d.*\.js$/.test(f)).sort();
+for (const f of ['plan.js', ...dailyFiles]) {
+  vm.runInContext(readFileSync(join(dailyDir, f), 'utf8'), ctx, { filename: f });
+  for (const p of ['index.html', 'sw.js']) if (!readFileSync(join(root, p), 'utf8').includes('js/daily/' + f)) err(f, `${p} に登録されていない`);
+}
+const reviewIds = new Set(ctx.window.NOTES.review.flatMap((g) => g.items.map((i) => i.id)));
+const FIELDS = ['数学', '機械学習', '深層学習の基礎', '深層学習の応用', '開発・運用環境'];
+for (const d of ctx.window.DAILY) {
+  const w = ctx.window.PLAN.find((p) => p.week === d.week);
+  if (!w || d.date < w.from || d.date > w.to) err(d.date, `日付が第${d.week}週の範囲にない`);
+  if (!dailyFiles.includes(d.date + '.js')) err(d.date, 'ファイル名と date が違う');
+  for (const it of d.items) {
+    nD++;
+    if (ids.has(it.id)) err(it.id, 'id が重複');
+    ids.add(it.id);
+    for (const k of ['topic', 'q', 'ask', 'explain', 'tip']) if (!it[k]) err(it.id, `${k} がない`);
+    if (!it.terms?.length) err(it.id, 'terms がない');
+    if (!FIELDS.includes(it.field)) err(it.id, `分野名が不明: ${it.field}`);
+    if (it.review && !reviewIds.has(it.review)) err(it.id, `review の行き先がない: ${it.review}`);
+    if (it.choices.length !== 4 || new Set(it.choices).size !== 4) err(it.id, '選択肢は重複なしの4つにする');
+    if (it.wrong.length !== 4 || it.wrong.some((x, i) => (i === it.answer) !== (x === null))) err(it.id, 'wrong は正解だけ null、ほかは理由を書く');
+    if (it.check) {
+      const r = run(it.check);
+      if (!r.ok || r.out !== it.expect) err(it.id, `計算が一致しない 期待: ${it.expect} 実際: ${r.out}`);
+    }
+  }
+}
+console.log(`\n日ごとの問題 ${ctx.window.DAILY.length}日分・${nD}問`);
+console.log(`復習すべき解説${nR}件`);
 console.log(`${course.length}章 / レッスン${nL} / 問題${nQ} — エラー${errors} 警告${warnings}`);
 process.exit(errors ? 1 : 0);

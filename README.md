@@ -29,6 +29,7 @@ Pythonの文法を、E資格で頻出のNumPyコード（順伝播・逆伝播�
 ## タブ
 
 - **ドリル**：上の9章の解説と問題
+- **日ごとの問題**：勉強計画の週ごとに、その日の問題と解答（`js/daily/`）。結果はコピーしてClaudeに送れます
 - **練習の経緯**：これまでの演習の結果と、つまずいたところ（`js/notes.js` の `history`）
 - **復習すべき解説**：苦手な項目を、ことばの意味から説明した解説（`js/notes.js` の `review`）
 
@@ -74,6 +75,14 @@ node tools/verify.mjs
 }
 ```
 
+## 日ごとの問題を足す
+
+1. `js/daily/YYYY-MM-DD.js` を作る（`js/daily/2027-01-01.js` と同じ形。週は `js/daily/plan.js` の `week`）
+2. `index.html` の `<script>` と `sw.js` の `ASSETS` に、そのファイルを1行ずつ足す
+3. `node tools/verify.mjs` で確認する（登録もれ、週と日付のずれ、計算結果もここで分かる）
+
+1問ごとに、計画の週・分野・`terms`（ことばの意味）・`ask`（何を聞かれているか）・`explain`・`wrong`（ほかの選択肢がちがう理由）・`tip` を書きます。解説は、専門用語と問いの意味からかみくだいて書きます。公開後は `id` を変えないこと（解答の記録に使うため）。
+
 ## 公開（GitHub Pages）の手順案
 
 museなど別のアプリからリンクで開けるようにするには、GitHub Pages での公開が手軽です（無料・HTTPS・ビルド不要）。
@@ -98,6 +107,7 @@ index.html              画面の骨組み
 css/style.css           デザイン（スマホ優先、ダークモード対応）
 js/app.js               画面遷移・採点・進捗保存
 js/notes.js             練習の経緯と復習すべき解説のデータ
+js/daily/               勉強計画（plan.js）と日ごとの問題
 js/data/ch1〜ch9.js     解説と問題のデータ
 sw.js                   オフライン用サービスワーカー
 manifest.webmanifest    ホーム画面に追加したときの設定

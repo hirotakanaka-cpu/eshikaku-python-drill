@@ -25,7 +25,7 @@
   var state = load();
 
   function defaults() {
-    return { v: 1, done: {}, ans: {}, last: null, font: 13, wrap: false, queue: null };
+    return { v: 1, done: {}, ans: {}, last: null, font: 13, wrap: false, queue: null, daily: {} };
   }
   function load() {
     try {
@@ -438,6 +438,145 @@
     if (rv) rv.onclick = function () { startDrill('review'); };
   }
 
+  // ---------- 画面: 日ごとの問題（勉強計画の週ごと） ----------
+  var PLAN = window.PLAN || [];
+  var DAILY = (window.DAILY || []).slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+  function md(iso) { return +iso.slice(5, 7) + '/' + +iso.slice(8); }
+  function today() {
+    var d = new Date();
+    return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+  }
+  function weekLabel(set) {
+    var w = PLAN.filter(function (p) { return p.week === set.week; })[0];
+    return '第' + set.week + '週' + (w ? ' ' + w.title : '');
+  }
+  function dailyStats(set) {
+    var done = 0, ok = 0, next = -1;
+    set.items.forEach(function (it, i) {
+      var a = state.daily[it.id];
+      if (a) { done++; if (a.first === it.answer) ok++; } else if (next < 0) next = i;
+    });
+    return { done: done, ok: ok, next: next, n: set.items.length };
+  }
+
+  function renderDaily() {
+    var t = today();
+    var h = '<div class="wrap"><h1>日ごとの問題</h1><p class="muted">勉強計画の週ごとに、その日の問題と解答が並びます。答えと解説は、選んだあとに出ます。</p>';
+    // 今の週を一番上に、続いてこれからの週、最後に終わった週
+    var past = PLAN.filter(function (w) { return w.to < t; }), rest = PLAN.filter(function (w) { return w.to >= t; });
+    rest.concat(past.reverse()).forEach(function (w) {
+      var now = w.from <= t && t <= w.to;
+      h += '<div class="card week' + (now ? ' now' : '') + '"><div class="log-head"><span class="log-date">第' + w.week + '週</span><span class="log-title">' + esc(w.title) + '</span>' +
+        (now ? '<span class="now-tag">今週</span>' : '') + '</div><div class="muted small">' + md(w.from) + '〜' + md(w.to) + '　' + esc(w.topics) + '</div>' +
+        (w.pair ? '<div class="small">見分ける手法：' + esc(w.pair) + '</div>' : '');
+      DAILY.filter(function (d) { return d.week === w.week; }).forEach(function (d) {
+        var s = dailyStats(d);
+        h += '<a class="btn block' + (s.done < s.n ? ' primary' : '') + '" href="#/daily/' + d.date + '"><span>' + esc(d.title) + '（' + s.n + '問）</span><span>' +
+          (!s.done ? '未着手' : s.done < s.n ? s.done + '問まで' : s.ok + '/' + s.n + ' 正解') + '</span></a>';
+      });
+      h += '</div>';
+    });
+    app.innerHTML = h + '</div>';
+  }
+
+  function renderDailySet(set) {
+    var s = dailyStats(set);
+    var h = '<div class="wrap"><div class="crumb"><a href="#/daily">← 日ごとの問題</a><span>' + md(set.date) + '</span></div>' +
+      '<div class="card"><p class="muted small">' + esc(weekLabel(set)) + '</p><h1>' + esc(set.title) + '</h1><p>' + esc(set.about) + '</p>' +
+      '<p class="muted small">' + s.n + '問・約' + set.minutes + '分。途中でやめても、続きから再開できます。</p>' +
+      (s.next >= 0 ? '<a class="btn primary block" href="#/daily/' + set.date + '/' + s.next + '">▶ ' + (s.done ? '続きから（Q' + (s.next + 1) + '）' : 'はじめる') + '</a>'
+        : '<a class="btn primary block" href="#/daily/' + set.date + '/done">結果を見る</a>') + '</div>';
+    if (set.hints) h += '<div class="card body"><h2>解く前の確認</h2><ul>' + set.hints.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ul></div>';
+    h += '<div class="card"><ul class="toc">';
+    set.items.forEach(function (it, i) {
+      var a = state.daily[it.id], ok = a && a.pick === it.answer;
+      h += '<li><a href="#/daily/' + set.date + '/' + i + '"><span class="ico ' + (a ? (ok ? 'ok' : 'ng') : '') + '">' + (a ? (ok ? '✓' : '✗') : '問') + '</span>' +
+        '<span class="label"><span class="kind">Q' + (i + 1) + ' ' + esc(it.field) + '</span><br>' + esc(it.topic) + '</span></a></li>';
+    });
+    app.innerHTML = h + '</ul></div></div>';
+  }
+
+  function dailyResult(it, pick) {
+    var ok = pick === it.answer, L = 'ABCD';
+    var h = '<div class="result ' + (ok ? 'ok' : 'ng') + '"><div class="verdict">' + (ok ? '◯ 正解！' : '✕ 不正解') + '</div>' +
+      '<div class="small">正解：' + L.charAt(it.answer) + '　<b>' + esc(it.choices[it.answer]) + '</b></div>' +
+      (ok ? '' : '<div class="miss"><b>選んだ ' + L.charAt(pick) + '：</b>' + esc(it.wrong[pick]) + '</div>') +
+      '<h3>ことばの意味</h3><dl>' + it.terms.map(function (t) { return '<dt>' + esc(t[0]) + '</dt><dd>' + esc(t[1]) + '</dd>'; }).join('') + '</dl>' +
+      '<h3>何を聞かれているか</h3><p>' + esc(it.ask) + '</p><h3>考え方</h3><div class="body">' + it.explain + '</div>' +
+      '<h3>ほかの選択肢</h3><ul class="weak">';
+    it.wrong.forEach(function (w, i) { if (w && i !== pick) h += '<li>' + L.charAt(i) + '：' + esc(w) + '</li>'; });
+    return h + '</ul><div class="small"><b>覚え方：</b>' + esc(it.tip) + '</div><div class="links">' +
+      (it.review ? '<a href="#/review/' + it.review + '">復習すべき解説を読む →</a>' : '') + '</div></div>' +
+      '<button class="btn block" data-act="again" style="margin-top:10px">もう一度解く</button>';
+  }
+
+  function renderDailyItem(set, idx) {
+    var it = set.items[idx], last = idx === set.items.length - 1, base = '#/daily/' + set.date + '/';
+    app.innerHTML = '<div class="wrap"><div class="crumb"><a href="#/daily/' + set.date + '">← ' + esc(set.title) + '</a><span>' + (idx + 1) + ' / ' + set.items.length + '</span></div>' +
+      '<div class="bar" style="margin-bottom:12px"><span style="width:' + pct(idx + 1, set.items.length) + '%"></span></div>' +
+      '<div class="card"><span class="tag q">' + esc(it.field) + '</span> <span class="muted small">第' + set.week + '週・' + esc(it.topic) + '</span>' +
+      '<div class="body"><p><b>Q' + (idx + 1) + '.</b> ' + esc(it.q) + '</p></div>' + (it.code ? codeBlock(it.code) : '') +
+      '<div class="choices">' + it.choices.map(function (c, i) {
+        return '<button class="choice" data-ci="' + i + '"><span class="mark">' + 'ABCD'.charAt(i) + '</span><span class="txt">' + esc(c) + '</span></button>';
+      }).join('') + '</div><div class="result-slot"></div></div>' +
+      '<div class="nav"><div class="btn-row"><a class="btn" ' + (idx ? 'href="' + base + (idx - 1) + '"' : 'disabled') + '>← 前へ</a>' +
+      '<a class="btn primary" data-next href="' + base + (last ? 'done' : idx + 1) + '"></a></div></div></div>';
+    var box = app.querySelector('.choices'), slot = app.querySelector('.result-slot'), next = app.querySelector('[data-next]');
+    function show(pick) {
+      box.classList.toggle('answered', pick != null);
+      box.querySelectorAll('.choice').forEach(function (b, i) {
+        b.classList.toggle('correct', pick != null && i === it.answer);
+        b.classList.toggle('wrong', pick != null && i === pick && i !== it.answer);
+      });
+      slot.innerHTML = pick == null ? '' : dailyResult(it, pick);
+      next.textContent = pick == null ? 'スキップ →' : last ? '結果を見る →' : '次へ →';
+      var again = slot.querySelector('[data-act="again"]');
+      if (again) again.onclick = function () { show(null); window.scrollTo(0, 0); };
+    }
+    box.querySelectorAll('.choice').forEach(function (b, i) {
+      b.onclick = function () {
+        if (box.classList.contains('answered')) return;
+        var prev = state.daily[it.id];
+        // first（1回目の答え）を点数に使い、pick（最新の答え）を✓✗の表示に使う
+        state.daily[it.id] = { first: prev ? prev.first : i, pick: i, t: Date.now() };
+        save();
+        show(i);
+        setTimeout(function () { slot.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 50);
+      };
+    });
+    var a = state.daily[it.id];
+    show(a ? a.pick : null);
+  }
+
+  function renderDailyDone(set) {
+    var s = dailyStats(set), fields = {}, miss = [], left = [];
+    set.items.forEach(function (it, i) {
+      var f = fields[it.field] = fields[it.field] || [0, 0], a = state.daily[it.id];
+      f[1]++;
+      if (!a) left.push('Q' + (i + 1));
+      else if (a.first === it.answer) f[0]++;
+      else miss.push({ i: i, it: it, a: a });
+    });
+    var text = 'E資格アプリの結果：' + set.title + '（' + weekLabel(set) + '）\n' + s.ok + '/' + s.n + ' 正解\n' +
+      (miss.length ? 'まちがい：\n' + miss.map(function (m) { return 'Q' + (m.i + 1) + ' ' + m.it.topic + '（' + 'ABCD'.charAt(m.a.first) + 'を選択、正解' + 'ABCD'.charAt(m.it.answer) + '）'; }).join('\n') : 'まちがいなし') +
+      (left.length ? '\n未解答：' + left.join('、') : '');
+    var h = '<div class="wrap"><div class="crumb"><a href="#/daily/' + set.date + '">← ' + esc(set.title) + '</a></div>' +
+      '<div class="card"><p class="muted small center">' + esc(weekLabel(set)) + '</p><div class="big-score center">' + s.ok + ' / ' + s.n + '</div><p class="center">1回目の正解数' + (left.length ? '（未解答 ' + left.length + '問）' : '') + '</p><ul class="weak">' +
+      Object.keys(fields).map(function (k) { return '<li>' + esc(k) + '：' + fields[k][0] + '/' + fields[k][1] + '</li>'; }).join('') + '</ul></div>';
+    if (miss.length) h += '<div class="card"><h2>まちがえた問題</h2><ul class="toc">' + miss.map(function (m) {
+      var fixed = m.a.pick === m.it.answer;
+      return '<li><a href="#/daily/' + set.date + '/' + m.i + '"><span class="ico ' + (fixed ? 'ok' : 'ng') + '">' + (fixed ? '✓' : '✗') + '</span><span class="label">Q' + (m.i + 1) + ' ' + esc(m.it.topic) + (fixed ? '（解き直して正解）' : '') + '</span></a></li>';
+    }).join('') + '</ul></div>';
+    h += '<div class="card"><h2>結果をClaudeに送る</h2><p class="small">記録はこの端末の中だけに保存されます。コピーしてチャットに貼ると、「練習の経緯」への記録や次の日の問題作りに使えます。</p>' +
+      '<button class="btn primary block" data-act="copy">結果をコピー</button><textarea class="copy-text" readonly>' + esc(text) + '</textarea></div></div>';
+    app.innerHTML = h;
+    app.querySelector('[data-act="copy"]').onclick = function () {
+      var ta = app.querySelector('.copy-text');
+      var manual = function () { ta.select(); toast(document.execCommand('copy') ? 'コピーしました' : '文章を長押ししてコピーしてください'); };
+      if (navigator.clipboard) navigator.clipboard.writeText(text).then(function () { toast('コピーしました'); }, manual); else manual();
+    };
+  }
+
   // ---------- 画面: 練習の経緯・復習すべき解説 ----------
   var NOTES = window.NOTES || { history: [], todo: [], refs: [], review: [] };
   function docLink(label, url) {
@@ -458,7 +597,7 @@
     });
     [['まだ解いていない問題', NOTES.todo], ['計画・問題集', NOTES.refs]].forEach(function (g) {
       h += '<h2 class="group">' + g[0] + '</h2><div class="card links">' +
-        g[1].map(function (t) { return '<div>' + docLink(t.title, t.url) + '</div>'; }).join('') + '</div>';
+        g[1].map(function (t) { return '<div>' + (t.app ? '<a href="' + t.app + '">' + esc(t.title) + '：アプリで解く →</a>' + docLink('元のドキュメント', t.url) : docLink(t.title, t.url)) + '</div>'; }).join('') + '</div>';
     });
     app.innerHTML = h + '<a class="btn primary block" href="#/review">復習すべき解説を読む →</a></div>';
   }
@@ -496,13 +635,19 @@
     var hash = location.hash || '#/';
     var parts = hash.replace(/^#\/?/, '').split('/').filter(Boolean);
     var ch, target = null;
-    var tab = parts[0] === 'history' || parts[0] === 'review' ? parts[0] : 'drill';
+    var tab = ['daily', 'history', 'review'].indexOf(parts[0]) >= 0 ? parts[0] : 'drill';
     document.querySelectorAll('[data-tab]').forEach(function (a) {
       var on = a.dataset.tab === tab;
       a.classList.toggle('on', on);
       if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
     });
-    if (parts[0] === 'history') {
+    if (parts[0] === 'daily') {
+      var set = DAILY.filter(function (d) { return d.date === parts[1]; })[0];
+      if (!set) renderDaily();
+      else if (parts[2] === 'done') renderDailyDone(set);
+      else if (parts[2] !== undefined && set.items[+parts[2]]) renderDailyItem(set, +parts[2]);
+      else renderDailySet(set);
+    } else if (parts[0] === 'history') {
       renderHistory();
     } else if (parts[0] === 'review') {
       target = renderReview(parts[1]);

@@ -228,7 +228,7 @@ body.wrap-code pre.code { white-space: pre-wrap; word-break: break-all; }
 /* タブ */
 .tabs { display: flex; margin: 8px -14px 0; }
 .tabs a {
-  flex: 1; text-align: center; padding: 9px 4px; font-size: 14px; font-weight: 600;
+  flex: 1 1 auto; text-align: center; padding: 9px 3px; font-size: 13px; font-weight: 600;
   color: #c9d6e6; text-decoration: none; border-bottom: 3px solid transparent; white-space: nowrap;
 }
 .tabs a.on { color: #fff; border-bottom-color: #ffd43b; }
@@ -257,3 +257,15 @@ details.note > .inner { padding: 0 16px 16px; }
 .miss { background: var(--ng-soft); border-radius: 8px; padding: 8px 12px; margin: 12px 0 8px; font-size: 15px; }
 .tip { background: var(--ok-soft); border-radius: 8px; padding: 8px 12px; margin: 8px 0; font-size: 15px; }
 .result-slot { scroll-margin-top: 110px; }
+
+/* 日ごとの問題 */
+.week.now { border: 2px solid var(--accent); }
+.week .sets { margin-top: 8px; }
+.week .btn { justify-content: space-between; margin-top: 8px; text-align: left; }
+.now-tag { background: var(--accent); color: #fff; border-radius: 6px; padding: 1px 8px; font-size: 12px; }
+.body table { width: 100%; border-collapse: collapse; font-size: 14px; margin: 0 0 10px; line-height: 1.5; }
+.body th, .body td { border: 1px solid var(--line); padding: 6px 8px; text-align: left; vertical-align: top; }
+.result dl { margin: 0; font-size: 15px; }
+.result dt { font-weight: 700; margin-top: 6px; }
+.result dd { margin: 0 0 0 1em; }
+.copy-text { width: 100%; box-sizing: border-box; height: 130px; font-size: 14px; margin-top: 10px; background: var(--bg); color: inherit; border: 1px solid var(--line); border-radius: 8px; padding: 8px; }
