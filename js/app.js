@@ -25,7 +25,7 @@
   var state = load();
 
   function defaults() {
-    return { v: 1, done: {}, ans: {}, last: null, font: 13, wrap: false, queue: null, daily: {} };
+    return { v: 1, done: {}, ans: {}, last: null, font: 13, wrap: false, queue: null, daily: {}, exam: {} };
   }
   function load() {
     try {
@@ -503,6 +503,59 @@
   // ---------- 画面: 日ごとの問題（勉強計画の週ごと） ----------
   var PLAN = window.PLAN || [];
   var DAILY = (window.DAILY || []).slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+  // ---------- 本番形式の5問（1/3から毎日） ----------
+  var EXAM = window.EXAM || [], EXAM_FROM = '2027-01-03', EXAM_N = 5;
+  function planOf(date) { return PLAN.filter(function (p) { return p.from <= date && date <= p.to; })[0]; }
+  // その日の5問を選ぶ。計画でもう学んだ週までの問題から、①まだ出ていない ②前にまちがえた ③正解ずみ の順に優先し、
+  // それぞれの中はランダム。同じ分野は2問まで（足りなければ超えてよい）。選んだ結果は保存し、その日は変えない
+  function pickExam(date) {
+    var known = {};
+    EXAM.forEach(function (x) { known[x.id] = true; });
+    var saved = state.exam[date];
+    if (saved && saved.every(function (id) { return known[id]; })) return saved;
+    var w = planOf(date);
+    if (!w) return [];
+    var last = {};
+    Object.keys(state.exam).sort().forEach(function (d) {
+      state.exam[d].forEach(function (id) { var a = state.daily[d + ':' + id]; last[id] = a && a.first === answerOf(id) ? 2 : 1; });
+    });
+    var pool = shuffle(EXAM.filter(function (x) { return x.week <= w.week; }));
+    pool.sort(function (a, b) { return (last[a.id] || 0) - (last[b.id] || 0); });
+    var ids = [], count = {};
+    [2, 99].forEach(function (max) {
+      pool.forEach(function (x) {
+        if (ids.length < EXAM_N && ids.indexOf(x.id) < 0 && (count[x.field] || 0) < max) { ids.push(x.id); count[x.field] = (count[x.field] || 0) + 1; }
+      });
+    });
+    state.exam[date] = ids;
+    save();
+    return ids;
+  }
+  function answerOf(id) { return EXAM.filter(function (x) { return x.id === id; })[0].answer; }
+  // 日付の入った問題（ファイルがある日は本体＋5問、ない日は5問だけ）
+  var built = {};
+  function allSets() {
+    var t = today(), dates = DAILY.map(function (d) { return d.date; });
+    Object.keys(state.exam).concat(t).forEach(function (d) { if (d >= EXAM_FROM && planOf(d) && dates.indexOf(d) < 0) dates.push(d); });
+    return dates.sort().map(function (date) {
+      var base = DAILY.filter(function (d) { return d.date === date; })[0];
+      if (date < EXAM_FROM) return base;
+      var ids = pickExam(date), key = date + ids.join();
+      if (built[key]) return built[key];
+      var xs = ids.map(function (id) {
+        var x = EXAM.filter(function (e) { return e.id === id; })[0], c = {};
+        for (var k in x) c[k] = x[k];
+        c.id = date + ':' + id; c.exam = id;
+        return c;
+      });
+      var s = {};
+      base = base || { date: date, week: planOf(date).week, title: md(date) + 'の本番形式5問', minutes: 0, about: 'E資格の本番に近い形式の問題を、ランダムに5問出します。', items: [] };
+      for (var k in base) s[k] = base[k];
+      s.items = base.items.concat(xs); s.minutes = base.minutes + 10;
+      return (built[key] = s);
+    });
+  }
+
   function md(iso) { return +iso.slice(5, 7) + '/' + +iso.slice(8); }
   function today() {
     var d = new Date();
@@ -522,8 +575,8 @@
   }
 
   function renderDaily() {
-    var t = today();
-    var h = '<div class="wrap"><h1>日ごとの問題</h1><p class="muted">勉強計画の週ごとに、その日の問題と解答が並びます。答えと解説は、選んだあとに出ます。</p>';
+    var t = today(), sets = allSets();
+    var h = '<div class="wrap"><h1>日ごとの問題</h1><p class="muted">勉強計画の週ごとに、その日の問題と解答が並びます。答えと解説は、選んだあとに出ます。1/3からは、本番に近い形式の問題が毎日5問、ランダムに入ります。</p>';
     // 今の週を一番上に、続いてこれからの週、最後に終わった週
     var past = PLAN.filter(function (w) { return w.to < t; }), rest = PLAN.filter(function (w) { return w.to >= t; });
     rest.concat(past.reverse()).forEach(function (w) {
@@ -531,7 +584,7 @@
       h += '<div class="card week' + (now ? ' now' : '') + '"><div class="log-head"><span class="log-date">第' + w.week + '週</span><span class="log-title">' + esc(w.title) + '</span>' +
         (now ? '<span class="now-tag">今週</span>' : '') + '</div><div class="muted small">' + md(w.from) + '〜' + md(w.to) + '　' + esc(w.topics) + '</div>' +
         (w.pair ? '<div class="small">見分ける手法：' + esc(w.pair) + '</div>' : '');
-      DAILY.filter(function (d) { return d.week === w.week; }).forEach(function (d) {
+      sets.filter(function (d) { return d.week === w.week; }).forEach(function (d) {
         var s = dailyStats(d);
         h += '<a class="btn block' + (s.done < s.n ? ' primary' : '') + '" href="#/daily/' + d.date + '"><span>' + esc(d.title) + '（' + s.n + '問）</span><span>' +
           (!s.done ? '未着手' : s.done < s.n ? s.done + '問まで' : s.ok + '/' + s.n + ' 正解') + '</span></a>';
@@ -545,7 +598,7 @@
     var s = dailyStats(set);
     var h = '<div class="wrap"><div class="crumb"><a href="#/daily">← 日ごとの問題</a><span>' + md(set.date) + '</span></div>' +
       '<div class="card"><p class="muted small">' + esc(weekLabel(set)) + '</p><h1>' + esc(set.title) + '</h1><p>' + esc(set.about) + '</p>' +
-      '<p class="muted small">' + s.n + '問・約' + set.minutes + '分。途中でやめても、続きから再開できます。</p>' +
+      '<p class="muted small">' + s.n + '問・約' + set.minutes + '分。途中でやめても、続きから再開できます。' + (set.items.some(function (i) { return i.exam; }) ? '<br>「本番形式」の5問は、1問1分10秒くらいが本番のペースです（120分で約100問）。' : '') + '</p>' +
       (s.next >= 0 ? '<a class="btn primary block" href="#/daily/' + set.date + '/' + s.next + '">▶ ' + (s.done ? '続きから（Q' + (s.next + 1) + '）' : 'はじめる') + '</a>'
         : '<a class="btn primary block" href="#/daily/' + set.date + '/done">結果を見る</a>') + '</div>';
     if (set.hints) h += '<div class="card body"><h2>解く前の確認</h2><ul>' + set.hints.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ul></div>';
@@ -553,7 +606,7 @@
     set.items.forEach(function (it, i) {
       var a = state.daily[it.id], ok = a && a.pick === it.answer;
       h += '<li><a href="#/daily/' + set.date + '/' + i + '"><span class="ico ' + (a ? (ok ? 'ok' : 'ng') : '') + '">' + (a ? (ok ? '✓' : '✗') : '問') + '</span>' +
-        '<span class="label"><span class="kind">Q' + (i + 1) + ' ' + esc(it.field) + '</span><br>' + esc(it.topic) + '</span></a></li>';
+        '<span class="label"><span class="kind">Q' + (i + 1) + ' ' + esc(it.field) + (it.exam ? '・<b>本番形式</b>' : '') + '</span><br>' + esc(it.topic) + '</span></a></li>';
     });
     app.innerHTML = h + '</ul></div></div>';
   }
@@ -582,10 +635,10 @@
     var it = set.items[idx], last = idx === set.items.length - 1, base = '#/daily/' + set.date + '/';
     app.innerHTML = '<div class="wrap"><div class="crumb"><a href="#/daily/' + set.date + '">← ' + esc(set.title) + '</a><span>' + (idx + 1) + ' / ' + set.items.length + '</span></div>' +
       '<div class="bar" style="margin-bottom:12px"><span style="width:' + pct(idx + 1, set.items.length) + '%"></span></div>' +
-      '<div class="card"><span class="tag q">' + esc(it.field) + '</span> <span class="muted small">第' + set.week + '週・' + esc(it.topic) + '</span>' +
-      '<div class="body"><p><b>Q' + (idx + 1) + '.</b> ' + esc(it.q) + '</p></div>' + (it.code ? codeBlock(it.code) : '') +
+      '<div class="card">' + (it.exam ? '<span class="tag exam">本番形式</span> ' : '') + '<span class="tag q">' + esc(it.field) + '</span> <span class="muted small">第' + set.week + '週・' + esc(it.topic) + '</span>' +
+      '<div class="body"><p class="qtext"><b>Q' + (idx + 1) + '.</b> ' + esc(it.q) + '</p></div>' + (it.code ? codeBlock(it.code) : '') +
       '<div class="choices">' + it.choices.map(function (c, i) {
-        return '<button class="choice" data-ci="' + i + '"><span class="mark">' + 'ABCD'.charAt(i) + '</span><span class="txt">' + esc(c) + '</span></button>';
+        return '<button class="choice" data-ci="' + i + '"><span class="mark">' + 'ABCD'.charAt(i) + '</span><span class="txt' + (it.mono ? ' mono' : '') + '">' + esc(c) + '</span></button>';
       }).join('') + '</div><div class="result-slot"></div></div>' +
       '<div class="nav"><div class="btn-row"><a class="btn" ' + (idx ? 'href="' + base + (idx - 1) + '"' : 'disabled') + '>← 前へ</a>' +
       '<a class="btn primary" data-next href="' + base + (last ? 'done' : idx + 1) + '"></a></div></div></div>';
@@ -622,19 +675,21 @@
 
   function renderDailyDone(set) {
     var s = dailyStats(set), fields = {}, miss = [], left = [];
+    var ex = [0, 0];
     set.items.forEach(function (it, i) {
+      if (it.exam) { ex[1]++; if (state.daily[it.id] && state.daily[it.id].first === it.answer) ex[0]++; }
       var f = fields[it.field] = fields[it.field] || [0, 0], a = state.daily[it.id];
       f[1]++;
       if (!a) left.push('Q' + (i + 1));
       else if (a.first === it.answer) f[0]++;
       else miss.push({ i: i, it: it, a: a });
     });
-    var text = 'E資格アプリの結果：' + set.title + '（' + weekLabel(set) + '）\n' + s.ok + '/' + s.n + ' 正解\n' +
-      (miss.length ? 'まちがい：\n' + miss.map(function (m) { return 'Q' + (m.i + 1) + ' ' + m.it.topic + '（' + 'ABCD'.charAt(m.a.first) + 'を選択、正解' + 'ABCD'.charAt(m.it.answer) + '）'; }).join('\n') : 'まちがいなし') +
+    var text = 'E資格アプリの結果：' + set.title + '（' + weekLabel(set) + '）\n' + s.ok + '/' + s.n + ' 正解' + (ex[1] ? '（うち本番形式 ' + ex[0] + '/' + ex[1] + '）' : '') + '\n' +
+      (miss.length ? 'まちがい：\n' + miss.map(function (m) { return 'Q' + (m.i + 1) + ' ' + (m.it.exam ? '〔本番形式 ' + m.it.exam + '〕' : '') + m.it.topic + '（' + 'ABCD'.charAt(m.a.first) + 'を選択、正解' + 'ABCD'.charAt(m.it.answer) + '）'; }).join('\n') : 'まちがいなし') +
       (left.length ? '\n未解答：' + left.join('、') : '');
     var h = '<div class="wrap"><div class="crumb"><a href="#/daily/' + set.date + '">← ' + esc(set.title) + '</a></div>' +
       '<div class="card"><p class="muted small center">' + esc(weekLabel(set)) + '</p><div class="big-score center">' + s.ok + ' / ' + s.n + '</div><p class="center">1回目の正解数' + (left.length ? '（未解答 ' + left.length + '問）' : '') + '</p><ul class="weak">' +
-      Object.keys(fields).map(function (k) { return '<li>' + esc(k) + '：' + fields[k][0] + '/' + fields[k][1] + '</li>'; }).join('') + '</ul></div>';
+      Object.keys(fields).map(function (k) { return '<li>' + esc(k) + '：' + fields[k][0] + '/' + fields[k][1] + '</li>'; }).join('') + (ex[1] ? '<li><b>本番形式の問題：' + ex[0] + '/' + ex[1] + '</b></li>' : '') + '</ul></div>';
     if (miss.length) h += '<div class="card"><h2>まちがえた問題</h2><ul class="toc">' + miss.map(function (m) {
       var fixed = m.a.pick === m.it.answer;
       return '<li><a href="#/daily/' + set.date + '/' + m.i + '"><span class="ico ' + (fixed ? 'ok' : 'ng') + '">' + (fixed ? '✓' : '✗') + '</span><span class="label">Q' + (m.i + 1) + ' ' + esc(m.it.topic) + (fixed ? '（解き直して正解）' : '') + '</span></a></li>';
@@ -712,7 +767,7 @@
       if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
     });
     if (parts[0] === 'daily') {
-      var set = DAILY.filter(function (d) { return d.date === parts[1]; })[0];
+      var set = allSets().filter(function (d) { return d.date === parts[1]; })[0];
       if (!set) renderDaily();
       else if (parts[2] === 'done') renderDailyDone(set);
       else if (parts[2] !== undefined && set.items[+parts[2]]) renderDailyItem(set, +parts[2]);

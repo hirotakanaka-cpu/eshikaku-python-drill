@@ -277,3 +277,7 @@ details.note > .inner { padding: 0 16px 16px; }
 .ask .jump .btn { font-size: 14px; }
 .ask .btn.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); color: var(--accent); }
 .ask-free { width: 100%; box-sizing: border-box; margin: 10px 0; padding: 8px; font: inherit; font-size: 16px; background: var(--bg); color: inherit; border: 1px solid var(--line); border-radius: 8px; }
+
+/* 本番形式 */
+.tag.exam { background: var(--accent); color: #fff; }
+.qtext { white-space: pre-line; }

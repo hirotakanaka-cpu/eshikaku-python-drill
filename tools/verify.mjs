@@ -90,7 +90,7 @@ for (const g of ctx.window.NOTES.review) for (const it of g.items) {
 let nD = 0;
 const dailyDir = join(root, 'js', 'daily');
 const dailyFiles = readdirSync(dailyDir).filter((f) => /^\d.*\.js$/.test(f)).sort();
-for (const f of ['plan.js', ...dailyFiles]) {
+for (const f of ['plan.js', 'exam.js', ...dailyFiles]) {
   vm.runInContext(readFileSync(join(dailyDir, f), 'utf8'), ctx, { filename: f });
   for (const p of ['index.html', 'sw.js']) if (!readFileSync(join(root, p), 'utf8').includes('js/daily/' + f)) err(f, `${p} に登録されていない`);
 }
@@ -100,8 +100,13 @@ for (const d of ctx.window.DAILY) {
   const w = ctx.window.PLAN.find((p) => p.week === d.week);
   if (!w || d.date < w.from || d.date > w.to) err(d.date, `日付が第${d.week}週の範囲にない`);
   if (!dailyFiles.includes(d.date + '.js')) err(d.date, 'ファイル名と date が違う');
-  for (const it of d.items) {
-    nD++;
+  nD += d.items.length;
+  checkItems(d.items);
+}
+for (const x of ctx.window.EXAM) if (!ctx.window.PLAN.some((p) => p.week === x.week)) err(x.id, 'week が計画にない');
+checkItems(ctx.window.EXAM);
+function checkItems(items) {
+  for (const it of items) {
     if (ids.has(it.id)) err(it.id, 'id が重複');
     ids.add(it.id);
     for (const k of ['topic', 'q', 'ask', 'explain', 'tip']) if (!it[k]) err(it.id, `${k} がない`);
@@ -116,7 +121,7 @@ for (const d of ctx.window.DAILY) {
     }
   }
 }
-console.log(`\n日ごとの問題 ${ctx.window.DAILY.length}日分・${nD}問`);
+console.log(`\n日ごとの問題 ${ctx.window.DAILY.length}日分・${nD}問、本番形式のプール ${ctx.window.EXAM.length}問`);
 console.log(`復習すべき解説${nR}件`);
 console.log(`${course.length}章 / レッスン${nL} / 問題${nQ} — エラー${errors} 警告${warnings}`);
 process.exit(errors ? 1 : 0);
