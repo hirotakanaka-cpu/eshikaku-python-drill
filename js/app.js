@@ -717,7 +717,7 @@
       if (e.score) h += '<div class="bar"><span style="width:' + pct(e.score[0], e.score[1]) + '%"></span></div>';
       if (e.weak) h += '<div class="muted small">つまずいたところ</div><ul class="weak">' + e.weak.map(function (w) { return '<li>' + esc(w) + '</li>'; }).join('') + '</ul>';
       if (e.note) h += '<p class="small">' + esc(e.note) + '</p>';
-      if (e.url) h += '<div class="links">' + (e.app ? '<a href="' + e.app + '">アプリで見直す →</a>' : '') + docLink('問題と解説', e.url) + (e.more || []).map(function (m) { return docLink(m[0], m[1]); }).join('') + '</div>';
+      if (e.url || e.app) h += '<div class="links">' + (e.app ? '<a href="' + e.app + '">アプリで見直す →</a>' : '') + (e.url ? docLink('問題と解説', e.url) : '') + (e.more || []).map(function (m) { return docLink(m[0], m[1]); }).join('') + '</div>';
       h += '</div>';
     });
     [['まだ解いていない問題', NOTES.todo], ['計画・問題集', NOTES.refs]].forEach(function (g) {
